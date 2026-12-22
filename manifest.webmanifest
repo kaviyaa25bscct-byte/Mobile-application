@@ -1,0 +1,25 @@
+{
+  "name": "CabSplit — Cab Fare Splitter",
+  "short_name": "CabSplit",
+  "description": "Split cab fares fairly by distance travelled.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#1e2a78",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/cabsplit.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/cabsplit-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
