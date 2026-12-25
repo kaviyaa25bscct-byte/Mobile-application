@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1e2a78">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="CabSplit">
+  <title>CabSplit — Distance-Based Cab Fare Splitter</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/cabsplit.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/cabsplit.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 17H4a2 2 0 0 1-2-2v-3l2.2-5.1A2 2 0 0 1 6 5.5h12a2 2 0 0 1 1.8 1.4L22 12v3a2 2 0 0 1-2 2h-1"/>
+            <path d="M9 5.5V3h6v2.5"/>
+            <circle cx="7.5" cy="17" r="2.2"/>
+            <circle cx="16.5" cy="17" r="2.2"/>
+            <path d="M9.7 17h4.6"/>
+            <path d="M2 12h20"/>
+          </svg>
+        </div>
+        <div>
+          <h1>CabSplit</h1>
+          <p class="subtitle">Split cab fares fairly by distance travelled</p>
+        </div>
+      </div>
+
+      <div class="header-actions no-print">
+        <button type="button" class="btn btn-ghost" id="btnSample">Load Sample</button>
+        <button type="button" class="btn btn-ghost" id="btnReset">New Trip</button>
+        <button type="button" class="btn btn-secondary" id="btnPrint">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 6 2 18 2 18 9"/>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+            <rect x="6" y="14" width="12" height="8"/>
+          </svg>
+          Print
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div class="workspace-grid">
+      <!-- Left Column: Trip Details & Passengers -->
+      <div class="input-column">
+        <!-- Trip Details Card -->
+        <section class="card" aria-labelledby="trip-heading">
+          <div class="card-header">
+            <h2 id="trip-heading">Trip Details</h2>
+            <div class="currency-wrap no-print">
+              <label for="currency" class="sr-only">Currency</label>
+              <select id="currency" class="select-compact" aria-label="Currency">
+                <option value="INR">₹ INR</option>
+                <option value="USD">$ USD</option>
+                <option value="EUR">€ EUR</option>
+                <option value="GBP">£ GBP</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="tripName">Trip Name</label>
+              <input type="text" id="tripName" placeholder="e.g., Office to Home">
+            </div>
+            <div class="field">
+              <label for="tripDate">Date</label>
+              <input type="date" id="tripDate">
+            </div>
+            <div class="field field-full">
+              <label for="pickupPoint">Pickup Point</label>
+              <input type="text" id="pickupPoint" placeholder="e.g., Tech Park Gate 2">
+            </div>
+            <div class="field">
+              <label for="totalFare">Total Cab Fare (<span class="curr-symbol">₹</span>)</label>
+              <input type="number" id="totalFare" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+            </div>
+            <div class="field">
+              <label for="baseFee">
+                Fixed / Base Fee (<span class="curr-symbol">₹</span>)
+                <span class="label-hint">split equally</span>
+              </label>
+              <input type="number" id="baseFee" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+            </div>
+            <div class="field field-full">
+              <label for="payerSelect">Who paid the cab?</label>
+              <select id="payerSelect"></select>
+            </div>
+          </div>
+
+          <div class="method-block">
+            <span class="method-label">Calculation Method</span>
+            <div class="segmented" role="radiogroup" aria-label="Calculation method">
+              <button type="button" class="seg-btn active" data-method="proportional" role="radio" aria-checked="true">
+                Proportional Distance
+              </button>
+              <button type="button" class="seg-btn" data-method="segment" role="radio" aria-checked="false">
+                Shared-Route Segments
+              </button>
+            </div>
+            <p class="method-desc" id="methodDesc">
+              Splits the variable fare strictly in proportion to each passenger's distance travelled.
+            </p>
+          </div>
+        </section>
+
+        <!-- Passengers Card -->
+        <section class="card" aria-labelledby="passengers-heading">
+          <div class="card-header">
+            <div>
+              <h2 id="passengers-heading">Passengers &amp; Drop Points</h2>
+              <p class="card-subtitle">Enter each person's drop location and distance from pickup</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm no-print" id="btnAddPassenger">
+              + Add Passenger
+            </button>
+          </div>
+
+          <div class="passenger-list" id="passengerList">
+            <!-- Rows injected by JS -->
+          </div>
+
+          <div id="validationAlert" class="alert alert-error hidden" role="alert" aria-live="polite"></div>
+          <div id="paymentMismatchAlert" class="alert alert-warn hidden" role="status" aria-live="polite"></div>
+
+          <div class="form-footer no-print">
+            <button type="button" class="btn btn-primary btn-block" id="btnCalculate">
+              Calculate Fare Split
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Results & Settlement Plan -->
+      <div class="results-column" id="resultsSection">
+        <!-- Print-only Trip Header -->
+        <div class="print-trip-meta">
+          <h2 id="printTripTitle">Cab Fare Receipt</h2>
+          <p id="printTripMeta"></p>
+        </div>
+
+        <!-- Summary KPIs -->
+        <section class="kpi-grid" aria-label="Trip summary">
+          <div class="kpi-card">
+            <span class="kpi-label">Total Fare</span>
+            <strong class="kpi-value" id="kpiTotalFare">₹0.00</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label" id="kpiDistanceLabel">Passenger km</span>
+            <strong class="kpi-value" id="kpiDistance">0.0 km</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Passengers</span>
+            <strong class="kpi-value" id="kpiPassengers">0</strong>
+          </div>
+          <div class="kpi-card kpi-highlight">
+            <span class="kpi-label">Pending to Settle</span>
+            <strong class="kpi-value" id="kpiPending">₹0.00</strong>
+          </div>
+        </section>
+
+        <!-- Route Visualization -->
+        <section class="card" id="routeCard" aria-labelledby="route-heading">
+          <div class="card-header compact">
+            <h2 id="route-heading">Route Drop Sequence</h2>
+            <span class="badge badge-neutral" id="rateBadge">—</span>
+          </div>
+          <div class="route-track" id="routeTrack">
+            <p class="empty-inline">Add passengers with distances to visualize stops.</p>
+          </div>
+        </section>
+
+        <!-- Fare Breakdown Table -->
+        <section class="card" aria-labelledby="breakdown-heading">
+          <div class="card-header compact">
+            <h2 id="breakdown-heading">Fare Breakdown</h2>
+            <span class="badge badge-amber" id="methodBadge">Proportional</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Passenger</th>
+                  <th>Drop Point</th>
+                  <th class="num">Distance</th>
+                  <th class="num">Fare Share</th>
+                  <th class="num">Paid</th>
+                  <th class="num">Status / Balance</th>
+                </tr>
+              </thead>
+              <tbody id="breakdownBody">
+                <tr>
+                  <td colspan="6" class="empty-cell">Enter trip details and passengers to see the fare split.</td>
+                </tr>
+              </tbody>
+              <tfoot id="breakdownFoot"></tfoot>
+            </table>
+          </div>
+        </section>
+
+        <!-- Settlement Plan -->
+        <section class="card" aria-labelledby="settlement-heading">
+          <div class="card-header compact">
+            <div>
+              <h2 id="settlement-heading">Payment &amp; Settlement</h2>
+              <p class="card-subtitle">Who needs to pay whom to settle the cab fare</p>
+            </div>
+            <span class="badge badge-neutral" id="settlementStatusBadge">—</span>
+          </div>
+
+          <div id="settlementList" class="settlement-list">
+            <p class="empty-inline">No transfers needed yet.</p>
+          </div>
+
+          <div class="settlement-actions no-print">
+            <button type="button" class="btn btn-primary" id="btnSaveRecord">
+              Save to Settlement Record
+            </button>
+            <button type="button" class="btn btn-secondary" id="btnCopySummary">
+              Copy Summary
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Saved Settlement Record History -->
+    <section class="card history-section" aria-labelledby="history-heading">
+      <div class="card-header">
+        <div>
+          <h2 id="history-heading">Settlement Record</h2>
+          <p class="card-subtitle">Saved trips showing who paid, who owes, and payment status</p>
+        </div>
+        <div class="history-tools no-print">
+          <span class="record-count" id="recordCount">0 saved</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnClearHistory">Clear All</button>
+        </div>
+      </div>
+
+      <div id="historyList" class="history-list">
+        <div class="empty-state">
+          <p>No saved trips yet.</p>
+          <span>Calculate a trip above and click <strong>Save to Settlement Record</strong> to track who paid and who owes.</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer no-print">
+    <div class="container">
+      <span>CabSplit · All calculations and saved records stay in your browser (localStorage).</span>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
